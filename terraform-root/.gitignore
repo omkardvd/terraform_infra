@@ -1,0 +1,23 @@
+# Terraform state files
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Terraform lock file (commit this if you want reproducible provider versions)
+# .terraform.lock.hcl
+
+# Terraform working directory
+.terraform/
+
+# Sensitive variable files
+*.tfvars.json
+secrets.tfvars
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/
+*.swp
