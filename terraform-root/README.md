@@ -1,117 +1,61 @@
 # terraform-root
 
-Root Terraform configuration that orchestrates all infrastructure modules
-across **Dev**, **UAT**, and **Prod** environments.
+Root Terraform configuration that consumes all infrastructure modules from separate repos.
 
-## Repository Layout
+## Repo Architecture
 
-```
-terraform-root/                   ← this repo (root orchestrator)
-├── main.tf                       ← calls all 4 modules
-├── variables.tf
-├── outputs.tf
-├── versions.tf
-├── backend.tf                    ← partial S3 backend
-├── .gitignore
-└── environments/
-    ├── dev/
-    │   ├── terraform.tfvars
-    │   └── backend.hcl
-    ├── uat/
-    │   ├── terraform.tfvars
-    │   └── backend.hcl
-    └── prod/
-        ├── terraform.tfvars
-        └── backend.hcl
-
-# Separate repos (consumed as git sources):
-terraform-vpc-module/
-terraform-subnet-module/
-terraform-ec2-module/
-terraform-s3-module/
-```
-
-## Module Repos
-
-| Module Repo                  | What it creates                    |
-|------------------------------|------------------------------------|
-| `terraform-vpc-module`       | 1 VPC                              |
-| `terraform-subnet-module`    | 4 Subnets via `for_each`           |
-| `terraform-ec2-module`       | 2 EC2 instances via `for_each`     |
-| `terraform-s3-module`        | 1 S3 bucket (encrypted + private)  |
-
-## Tags Strategy
-
-Tags are passed as a `map(string)` variable and merged inside every module:
-
-```hcl
-tags = merge(
-  { Name = "${var.env}-resource-name" },
-  var.tags                              # caller-supplied map
-)
-```
-
-This means every resource automatically inherits env-specific tags set in
-each environment's `terraform.tfvars`.
-
-## Prerequisites
-
-- Terraform >= 1.3.0
-- AWS credentials configured (`aws configure` or environment variables)
-- An S3 bucket + DynamoDB table for remote state (see `backend.hcl` files)
+| Repo | Purpose |
+|------|---------|
+| [terraform-module-vpc](https://github.com/<your-org>/terraform-module-vpc) | Creates an AWS VPC |
+| [terraform-module-subnet](https://github.com/<your-org>/terraform-module-subnet) | Creates subnets inside a VPC |
+| [terraform-module-ec2](https://github.com/<your-org>/terraform-module-ec2) | Creates EC2 instances + Security Groups |
+| [terraform-module-s3](https://github.com/<your-org>/terraform-module-s3) | Creates S3 bucket with encryption & versioning |
+| **terraform-root** (this repo) | Wires all modules together per environment |
 
 ## Usage
+
+### First-time Setup
+
+```bash
+terraform init
+```
 
 ### Deploy Dev
 
 ```bash
-cd terraform-root
-
-terraform init -backend-config=environments/dev/backend.hcl
-terraform plan  -var-file=environments/dev/terraform.tfvars
-terraform apply -var-file=environments/dev/terraform.tfvars
+terraform workspace new dev
+terraform workspace select dev
+terraform plan  -var-file="envs/dev.tfvars"
+terraform apply -var-file="envs/dev.tfvars"
 ```
 
 ### Deploy UAT
 
 ```bash
-terraform init -backend-config=environments/uat/backend.hcl -reconfigure
-terraform plan  -var-file=environments/uat/terraform.tfvars
-terraform apply -var-file=environments/uat/terraform.tfvars
+terraform workspace new uat
+terraform workspace select uat
+terraform plan  -var-file="envs/uat.tfvars"
+terraform apply -var-file="envs/uat.tfvars"
 ```
 
 ### Deploy Prod
 
 ```bash
-terraform init -backend-config=environments/prod/backend.hcl -reconfigure
-terraform plan  -var-file=environments/prod/terraform.tfvars
-terraform apply -var-file=environments/prod/terraform.tfvars
-```
-
-### Destroy an environment
-
-```bash
-terraform destroy -var-file=environments/dev/terraform.tfvars
+terraform workspace new prod
+terraform workspace select prod
+terraform plan  -var-file="envs/prod.tfvars"
+terraform apply -var-file="envs/prod.tfvars"
 ```
 
 ## Environment Differences
 
-| Setting         | Dev           | UAT           | Prod          |
-|-----------------|---------------|---------------|---------------|
-| VPC CIDR        | 10.0.0.0/16   | 10.1.0.0/16   | 10.2.0.0/16   |
-| Instance type   | t3.micro      | t3.small      | t3.medium     |
-| S3 versioning   | false         | true          | true          |
-| State key       | dev/...       | uat/...       | prod/...      |
+| Feature               | Dev         | UAT         | Prod        |
+|-----------------------|-------------|-------------|-------------|
+| VPC CIDR              | 10.0.0.0/16 | 10.1.0.0/16 | 10.2.0.0/16 |
+| EC2 Instance Type     | t2.micro    | t2.small    | t3.medium   |
+| SSH Access            | Open        | Open        | VPC-only    |
+| Termination Protection| No          | No          | Yes         |
+| S3 Versioning         | Suspended   | Suspended   | Enabled     |
+| S3 force_destroy      | Yes         | Yes         | No          |
 
-## Outputs
-
-After `apply`, Terraform prints:
-
-| Output            | Description                          |
-|-------------------|--------------------------------------|
-| `vpc_id`          | ID of the created VPC                |
-| `subnet_ids`      | Map of subnet name → ID              |
-| `ec2_instance_ids`| Map of instance name → ID            |
-| `ec2_private_ips` | Map of instance name → private IP    |
-| `s3_bucket_id`    | S3 bucket name                       |
-| `s3_bucket_arn`   | S3 bucket ARN                        |
+> Replace `<your-org>` in `main.tf` source URLs with your actual GitHub organisation or username.

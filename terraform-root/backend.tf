@@ -1,9 +1,19 @@
-###############################################################
-# terraform-root/backend.tf
-# Partial backend — supply the rest via -backend-config
-# e.g. terraform init -backend-config=environments/dev/backend.hcl
-###############################################################
-
 terraform {
-  backend "s3" {}
+  required_version = ">= 1.3.0"
+
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+
+  # Uncomment for remote state (recommended for teams)
+  # backend "s3" {
+  #   bucket         = "my-terraform-state-bucket"
+  #   key            = "infra/terraform.tfstate"
+  #   region         = "us-east-1"
+  #   dynamodb_table = "terraform-lock"
+  #   encrypt        = true
+  # }
 }

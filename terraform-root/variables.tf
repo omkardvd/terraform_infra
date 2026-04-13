@@ -1,16 +1,22 @@
-###############################################################
-# terraform-root/variables.tf
-###############################################################
-
-variable "env" {
-  description = "Environment name (dev, uat, prod)"
-  type        = string
-}
-
 variable "aws_region" {
-  description = "AWS region to deploy resources"
+  description = "AWS region"
   type        = string
   default     = "us-east-1"
+}
+
+variable "environment" {
+  description = "Deployment environment (dev, uat, prod)"
+  type        = string
+  validation {
+    condition     = contains(["dev", "uat", "prod"], var.environment)
+    error_message = "Environment must be one of: dev, uat, prod."
+  }
+}
+
+variable "project_name" {
+  description = "Project name used as prefix for all resources"
+  type        = string
+  default     = "myapp"
 }
 
 variable "vpc_cidr" {
@@ -19,39 +25,30 @@ variable "vpc_cidr" {
 }
 
 variable "subnets" {
-  description = "List of subnet configurations"
-  type = list(object({
-    name              = string
-    cidr_block        = string
-    availability_zone = string
-    tier              = string
+  description = "Map of subnets to create"
+  type = map(object({
+    cidr      = string
+    az        = string
+    is_public = bool
   }))
 }
 
-variable "ami_id" {
-  description = "AMI ID for EC2 instances"
+variable "ec2_instances" {
+  description = "Map of EC2 instances to create"
+  type = map(object({
+    ami_id        = string
+    instance_type = string
+    subnet_key    = string
+  }))
+}
+
+variable "bucket_suffix" {
+  description = "Unique suffix for the S3 bucket name"
   type        = string
 }
 
-variable "instance_type" {
-  description = "EC2 instance type"
-  type        = string
-}
-
-variable "bucket_name" {
-  description = "Base name for the S3 bucket"
-  type        = string
-}
-
-variable "versioning_enabled" {
-  description = "Enable versioning on the S3 bucket"
-  type        = bool
-  default     = false
-}
-
-# tags is used as a map meta-argument across all modules
 variable "tags" {
-  description = "Common tags applied to all resources via merge()"
+  description = "Common tags applied to all resources via map meta-argument"
   type        = map(string)
   default     = {}
 }
